@@ -802,8 +802,10 @@ public class ImsRegistrationTracker {
 
         public void init() {
             mNetworkType = NetworkType.LTE;
-            mAosReg = getIAosRegistration(mContext.getSlotId());
+            // Listen first: if the service restarts while this runs on another thread,
+            // onImsServiceStarted() must not be missed.
             ImsStackRegistry.addImsServiceListener(this);
+            mAosReg = getIAosRegistration(mContext.getSlotId());
 
             initFeatureTags();
 
@@ -1015,8 +1017,14 @@ public class ImsRegistrationTracker {
 
             initialize();
 
-            if (mAosReg == null) {
-                mAosReg = getIAosRegistration(mContext.getSlotId());
+            // refreshCallRegistrationState() can run between the stop and the start of the service
+            // and pick up the old instance again, so compare instead of only checking for null.
+            IAosRegistration aosReg = getIAosRegistration(mContext.getSlotId());
+            if (mAosReg != aosReg) {
+                if (mAosReg != null) {
+                    mAosReg.removeListener(this);
+                }
+                mAosReg = aosReg;
                 if (mAosReg != null) {
                     mAosReg.addListener(this);
                     CapabilityPairs capabilityPairs = createCapabilityPairsFromCapabilities();
